@@ -1,0 +1,150 @@
+<%- include('partials/header'); -%>
+
+<h1 class="title">Programuotojai API</h1>
+<div id="homepage">
+    <h2>Surask programuotoją šalia savęs!</h2>
+    <div id="devs"></div>
+</div>
+
+<script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+<script src="https://unpkg.com/react@15/dist/react.js"></script>
+<script src="https://unpkg.com/react-dom@15/dist/react-dom.min.js"></script>
+
+<script type="text/babel">
+    var Devs = React.createClass({
+        getInitialState: function(){
+            return({
+                devs: [],
+                vardas: "",
+                tech: "",
+                laisvas: false,
+                lng: "",
+                lat: "",
+                selectedId: null
+            });
+        },
+
+        
+        fetchDevs: function() {
+            fetch('/api/programuotojai/?lng=' + this.state.lng + '&lat=' + this.state.lat)
+                .then(res => res.json())
+                .then(json => this.setState({ devs: json }))
+                .catch(err => console.error(err));
+        },
+
+       
+        handleSearch: function(e) {
+            e.preventDefault();
+            this.fetchDevs();
+        },
+
+       
+        handleChange: function(e) {
+            this.setState({ [e.target.name]: e.target.value });
+        },
+
+        handleCheckbox: function(e) {
+            this.setState({ laisvas: e.target.checked });
+        },
+
+        
+        handleAdd: function(e) {
+            e.preventDefault();
+            fetch('/api/programuotojai', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    vardas: this.state.vardas,
+                    tech: this.state.tech.split(","),
+                    laisvas: this.state.laisvas,
+                    location: { type: "Point", coordinates: [parseFloat(this.state.lng), parseFloat(this.state.lat)] }
+                })
+            })
+            .then(res => res.json())
+            .then(() => {
+                this.fetchDevs();
+                this.setState({ vardas: "", tech: "", laisvas: false, selectedId: null });
+            });
+        },
+
+        
+        handleEdit: function(dev) {
+            this.setState({
+                vardas: dev.vardas,
+                tech: dev.tech.join(","),
+                laisvas: dev.laisvas,
+                lng: dev.location.coordinates[0],
+                lat: dev.location.coordinates[1],
+                selectedId: dev._id
+            });
+        },
+
+       
+        handleUpdate: function(e) {
+            e.preventDefault();
+            fetch('/api/programuotojai/' + this.state.selectedId, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    vardas: this.state.vardas,
+                    tech: this.state.tech.split(","),
+                    laisvas: this.state.laisvas,
+                    location: { type: "Point", coordinates: [parseFloat(this.state.lng), parseFloat(this.state.lat)] }
+                })
+            })
+            .then(res => res.json())
+            .then(() => {
+                this.fetchDevs();
+                this.setState({ vardas: "", tech: "", laisvas: false, selectedId: null });
+            });
+        },
+
+        
+        handleDelete: function(id) {
+            fetch('/api/programuotojai/' + id, { method: 'DELETE' })
+                .then(() => this.fetchDevs());
+        },
+
+        render: function() {
+            return (
+                <div id="dev-container">
+                    <form id="search" onSubmit={this.handleSearch}>
+                        <label>Ilguma:</label>
+                        <input type="number" name="lng" value={this.state.lng} onChange={this.handleChange} required />
+                        <label>Platuma:</label>
+                        <input type="number" name="lat" value={this.state.lat} onChange={this.handleChange} required />
+                        <input type="submit" value="Rasti programuotojus" />
+                    </form>
+
+                    <h3>{this.state.selectedId ? "Redaguoti programuotoją" : "Pridėti naują programuotoją"}</h3>
+                    <form onSubmit={this.state.selectedId ? this.handleUpdate : this.handleAdd}>
+                        <input type="text" name="vardas" placeholder="Vardas" value={this.state.vardas} onChange={this.handleChange} required />
+                        <input type="text" name="tech" placeholder="Technologijos (atskirk kableliais)" value={this.state.tech} onChange={this.handleChange} required />
+                        <label>
+                            Laisvas? 
+                            <input type="checkbox" checked={this.state.laisvas} onChange={this.handleCheckbox} />
+                        </label>
+                        <input type="submit" value={this.state.selectedId ? "Atnaujinti" : "Pridėti"} />
+                    </form>
+
+                    <ul>
+                        {this.state.devs.map((dev, index) => (
+                            <li key={index}>
+                                <span className={dev.laisvas ? 'free' : 'busy'}></span>
+                                <span className="name">{dev.vardas}</span>
+                                <span className="rank">{dev.tech.join(', ')}</span>
+                                <span className="dist">{Math.floor(dev.distance / 1000)} km</span>
+                                <button onClick={() => this.handleEdit(dev)}>Redaguoti</button>
+                                <button onClick={() => this.handleDelete(dev._id)}>Ištrinti</button>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            );
+        }
+    });
+
+    ReactDOM.render(<Devs />, document.getElementById('devs'));
+</script>
+
+<%- include('partials/footer'); -%>
